@@ -13,37 +13,82 @@ scrabble/
 ├── README.md           this file
 ├── assets/             optional extras (word list, font)
 └── src/
-    ├── main.cpp        starts the game
-    ├── Tile.hpp        one letter tile
-    ├── TileBag.hpp     the bag of 100 tiles
-    ├── Board.hpp       the 15x15 board and its bonus squares
-    ├── Dictionary.hpp  checks if a word is real
-    ├── Player.hpp      a player's name, score and rack
-    ├── Game.hpp/.cpp   the rules of the game
-    └── GameWindow.hpp/.cpp   the window, drawing and mouse/keyboard
+    ├── main.cpp            starts the game, reads the player names
+    ├── Position.hpp        a board coordinate (row, col)
+    ├── Tile.hpp            one letter tile
+    ├── TileBag.hpp         the bag of 100 tiles
+    ├── Grid.hpp            a reusable 2D grid (template)
+    ├── Square.hpp          the board squares (plain, double letter, triple word...)
+    ├── Board.hpp           the 15x15 board
+    ├── Dictionary.hpp      checks if a word is real
+    ├── Player.hpp          the base "player" class
+    ├── Players.hpp         human player, computer player, player factory
+    ├── MoveTypes.hpp       small data types (Placement, MoveResult)
+    ├── Moves.hpp           play / pass / exchange as objects
+    ├── MoveGenerator.hpp   finds all legal words (used by the computer)
+    ├── Strategy.hpp        how the computer picks (best word / any word)
+    ├── Observer.hpp        listeners for game events (move list, terminal log)
+    ├── Game.hpp/.cpp       the rules of the game
+    └── GameWindow.hpp/.cpp the window, drawing and mouse/keyboard
 ```
 
 If your downloaded files are all in one folder, make the `src` and `assets` folders and move
 the files into them like the picture above. The build will not work otherwise.
+You do not need to change `CMakeLists.txt`: the new files are headers, so nothing extra has to be listed.
 
 ---
 
-## 2. How the code is organised
+## 2. How the code is organised (the OOP part)
 
-The code is split into small classes, each with one job. This is the object-oriented part.
+The code is split into small classes, each with one job.
 
 | Class | Its job, in plain words |
 |---|---|
-| `Tile` | One tile. Knows its letter and how many points it is worth. Can be a blank. |
+| `Tile` | One tile. Knows its letter and points. Can be a blank. |
 | `TileBag` | Holds the 100 tiles, mixes them, hands them out. |
-| `Board` | The grid. Remembers which tiles are where and which squares give bonuses. |
+| `Grid<T,R,C>` | A fixed-size 2D table that can hold anything. The board uses it twice. |
+| `Square` | A board square. Each kind answers "what bonus do I give?" in its own way. |
+| `Board` | The grid of squares and tiles. |
 | `Dictionary` | Loads a word list and answers "is this a real word?" |
-| `Player` | A player's name, score and the 7 tiles on their rack. |
+| `Player` | The base class: name, score, rack. |
+| `HumanPlayer`, `ComputerPlayer` | The two kinds of player. |
+| `Move` | One kind of turn: `PlayWordMove`, `PassMove`, `ExchangeMove`. |
+| `MoveStrategy` | How a computer chooses: `GreedyStrategy` or `RandomStrategy`. |
 | `Game` | The referee. Checks moves, counts points, switches turns, ends the game. |
 | `GameWindow` | Everything you see and click. It never decides rules, it just asks `Game`. |
 
 Because the rules (`Game`) and the picture (`GameWindow`) are separate, you can change how it
 looks without breaking how it plays.
+
+### OOP ideas used, and where to find them
+
+| Idea | Where |
+|---|---|
+| **Inheritance** | `Square` has many child classes (`TripleWordSquare`...). `Player` has `HumanPlayer` and `ComputerPlayer`. There is even a middle layer: `WordPremiumSquare`, `LetterPremiumSquare`. |
+| **Polymorphism** | `Game` scores a tile with `square.wordMultiplier()` and never checks which square type it is. `Game` asks a player for `chooseMove()` and a human or a computer answers in its own way. `Move::execute()` does a different thing for play, pass and exchange. |
+| **Abstract classes / pure virtual functions** | `Square`, `Player`, `Move`, `MoveStrategy`, `GameObserver` cannot be created on their own. |
+| **Encapsulation** | Data is private. For example `Board` hides its grid and only offers `occupied()`, `tileAt()`, `place()`. |
+| **Abstraction** | `GameWindow` only knows the public face of `Game`. |
+| **Composition** | `Game` has a `Board`, a `TileBag` and players. `ComputerPlayer` has a strategy. |
+| **Templates** | `Grid<T, Rows, Cols>`. |
+| **Operator overloading** | `Position` (`+ - * == <`), `Tile` (`==`, printing with `<<`), `Player` (`<` compares scores), `Grid` (`grid(r,c)`), `MoveResult` (`if (result)`). |
+| **Function overloading** | `Board::occupied(row, col)` and `Board::occupied(Position)`. |
+| **Rule of five / deep copy** | `Board` copies itself properly using `Square::clone()`. |
+| **RAII** | `ScopedPlacement` in `Game.cpp` puts tiles on the board and always takes them off again. |
+| **Smart pointers** | `unique_ptr` and `shared_ptr` are used instead of `new` / `delete`. |
+| **Static members** | `Tile::pointValue()`, `Player::created()`. |
+| **Exceptions** | `Game` throws if there are not 2 to 4 players. `Grid` throws on a bad index. |
+| **`override`, `final`, `[[nodiscard]]`, `const`** | Used throughout. |
+
+Design patterns:
+
+| Pattern | Where |
+|---|---|
+| **Factory** | `makeSquare()` builds the right square. `PlayerFactory::create()` builds the right player from a name. |
+| **Command** | Every turn is a `Move` object. |
+| **Strategy** | `GreedyStrategy` and `RandomStrategy` are swappable ways to choose. |
+| **Template Method** | `MoveStrategy::choose()` fixes the steps, the child classes only fill in `select()`. |
+| **Observer** | `Game` announces events. `HistoryLog` (the move list) and `ConsoleLogger` listen. |
 
 ---
 
@@ -102,15 +147,30 @@ Run it from the `scrabble` folder (not from inside `build`):
 .\build\Release\scrabble.exe
 ```
 
-### Choosing player names
+### Choosing players
 
-Add names after the program name. You can give 2 to 4 names:
+Add names after the program name. You can give 2 to 4 players. Each one can be a person or a computer:
 
 ```bash
-./build/scrabble Tom Zendaya Bark
+./build/scrabble Alice Bob            # two people
+./build/scrabble Alice cpu            # you against the computer
+./build/scrabble Alice cpu:Hal        # same, but the computer is called Hal
+./build/scrabble Alice cpu-easy       # an easier computer
+./build/scrabble Alice Bob cpu -v     # three players, and print every move in the terminal
 ```
 
-With no names it uses "Player 1" and "Player 2".
+| You type | You get |
+|---|---|
+| `Alice` | a human called Alice |
+| `cpu` or `cpu:Name` | a computer that plays the best-scoring word it can find |
+| `cpu-easy` or `cpu-easy:Name` | a computer that plays any legal word at random |
+| `-v` | also prints each move in the terminal |
+
+With no names it uses "Player 1" and "Player 2" (both human), exactly as before.
+
+The computer needs a word list to find words (see the Dictionary section). Without one it just swaps tiles or passes.
+It waits about a second before it plays, so you can follow what it did. The move appears in the box on the right.
+For a quicker computer, build in Release mode: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`.
 
 ---
 

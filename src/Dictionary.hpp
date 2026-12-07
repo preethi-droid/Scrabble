@@ -38,6 +38,7 @@ public:
     bool isLoaded() const { return loaded_; }
     const std::string& path() const { return path_; }
     std::size_t size() const { return words_.size(); }
+    const std::unordered_set<std::string>& words() const { return words_; }  // used by the computer player
     bool contains(const std::string& word) const { return !loaded_ || words_.count(word) > 0; }
 
 private:

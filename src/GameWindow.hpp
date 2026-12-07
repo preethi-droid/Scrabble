@@ -5,6 +5,7 @@
 #include <vector>
 #include "Game.hpp"
 
+
 class GameWindow {
 public:
     GameWindow(Game& game, std::string dictionaryStatus);
@@ -19,10 +20,12 @@ private:
         bool primary = false;
     };
 
+    // events
     void handleClick(float x, float y);
     void handleText(sf::Uint32 unicode);
     void handleKey(sf::Keyboard::Key key);
 
+    // actions
     void recall();
     void commitPlay();
     void doPass();
@@ -30,12 +33,15 @@ private:
     void doShuffle();
     void refreshPreview();
     void turnEnded();
+    void updateComputerTurn();
 
+    // helpers
     int findPending(int r, int c) const;
     bool rackSlotUsed(int idx) const;
     sf::FloatRect rackSlotRect(int i) const;
     void buildGrain();
 
+    // drawing
     void draw();
     void drawBoard();
     void drawRack();
@@ -60,7 +66,7 @@ private:
     sf::RenderWindow window_;
     sf::Font font_;
     sf::Texture grain_;
-    sf::RenderStates states_;
+    sf::RenderStates states_;  // per-tile transform (tiny hand-placed tilt)
     std::vector<Button> buttons_;
 
     std::vector<Placement> pending_;
@@ -70,4 +76,7 @@ private:
     bool havePreview_ = false;
     MoveResult preview_;
     std::string message_;
+
+    sf::Clock cpuClock_;
+    bool cpuThinking_ = false;
 };

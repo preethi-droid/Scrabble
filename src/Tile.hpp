@@ -1,7 +1,8 @@
 #pragma once
 #include <cctype>
+#include <ostream>
 
-// A single Scrabble tile. A blank tile has no points; its letter is assigned by the player when it is placed on the board.
+
 class Tile {
 public:
     explicit Tile(char letter = 'A', bool blank = false)
@@ -9,15 +10,25 @@ public:
 
     static Tile makeBlank() { return Tile('?', true); }
 
+    // Point value of a letter (static: belongs to the class, not one tile).
+    static int pointValue(char letter) {
+        if (letter < 'A' || letter > 'Z') return 0;
+        return kPoints[letter - 'A'];
+    }
+
     char letter() const { return letter_; }
     bool isBlank() const { return blank_; }
 
     // Only meaningful for blank tiles.
     void assign(char c) { if (blank_) letter_ = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
 
-    int points() const {
-        if (blank_ || letter_ < 'A' || letter_ > 'Z') return 0;
-        return kPoints[letter_ - 'A'];
+    int points() const { return blank_ ? 0 : pointValue(letter_); }
+
+    // Operator overloading: compare and print tiles.
+    bool operator==(const Tile& o) const { return letter_ == o.letter_ && blank_ == o.blank_; }
+    bool operator!=(const Tile& o) const { return !(*this == o); }
+    friend std::ostream& operator<<(std::ostream& os, const Tile& t) {
+        return os << (t.blank_ && t.letter_ == '?' ? '_' : t.letter_);
     }
 
 private:

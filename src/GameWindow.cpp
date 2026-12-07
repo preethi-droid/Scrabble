@@ -5,6 +5,8 @@
 #include <sstream>
 #include <stdexcept>
 
+
+
 namespace {
 constexpr float kPi = 3.14159265f;
 constexpr float kCell = 40.f;
@@ -12,18 +14,18 @@ constexpr float kBoardX = 22.f, kBoardY = 22.f;
 constexpr float kRackX = 28.f, kRackY = 668.f, kRackTile = 52.f, kRackGap = 8.f;
 constexpr float kPanelX = 654.f, kPanelW = 308.f, kPanelY = 22.f, kPanelH = 696.f;
 
-const sf::Color kTableTop(64, 56, 52);     
+const sf::Color kTableTop(64, 56, 52);     // warm charcoal, lighter at the top
 const sf::Color kTableBottom(36, 31, 29);
-const sf::Color kPaper(240, 230, 208);     
-const sf::Color kInk(50, 36, 24);          
-const sf::Color kInkSoft(120, 102, 82);    
-const sf::Color kBrick(160, 58, 46);       
+const sf::Color kPaper(240, 230, 208);     // board / ledger paper
+const sf::Color kInk(50, 36, 24);          // ink
+const sf::Color kInkSoft(120, 102, 82);    // secondary ink
+const sf::Color kBrick(160, 58, 46);       // red ink
 const sf::Color kGreenInk(52, 92, 60);
-const sf::Color kCream(226, 214, 186);     
-const sf::Color kWoodFace(234, 207, 157);  
-const sf::Color kWoodEdge(170, 132, 82);   
-const sf::Color kWalnut(92, 62, 38);       
-const sf::Color kCellPaper(229, 217, 192);
+const sf::Color kCream(226, 214, 186);     // text on the table
+const sf::Color kWoodFace(234, 207, 157);  // tile top
+const sf::Color kWoodEdge(170, 132, 82);   // tile side
+const sf::Color kWalnut(92, 62, 38);       // rack
+const sf::Color kCellPaper(229, 217, 192); // plain squares
 
 sf::Color premiumColor(Premium p) {
     switch (p) {
@@ -41,12 +43,12 @@ const char* premiumMult(Premium p) {
 const char* premiumKind(Premium p) {
     return (p == Premium::TripleWord || p == Premium::DoubleWord) ? "WORD" : "LETTER";
 }
-}
+}  // namespace
 
 GameWindow::GameWindow(Game& game, std::string dictionaryStatus)
     : game_(game), dictStatus_(std::move(dictionaryStatus)) {
     sf::ContextSettings settings;
-    settings.antialiasingLevel = 8;
+    settings.antialiasingLevel = 8;  
     window_.create(sf::VideoMode(980, 740), "Criss-Crosswords", sf::Style::Titlebar | sf::Style::Close, settings);
     window_.setFramerateLimit(60);
 
@@ -114,9 +116,27 @@ void GameWindow::run() {
                 default: break;
             }
         }
+        updateComputerTurn();
         draw();
     }
 }
+
+
+void GameWindow::updateComputerTurn() {
+    if (game_.isOver() || game_.currentPlayer().isHuman()) { cpuThinking_ = false; return; }
+    if (!cpuThinking_) {
+        cpuThinking_ = true;
+        cpuClock_.restart();
+        message_ = game_.currentPlayer().name() + " is thinking...";
+        return;
+    }
+    if (cpuClock_.getElapsedTime().asMilliseconds() < 900) return;
+    cpuThinking_ = false;
+    game_.playComputerTurn();
+    if (!game_.log().empty()) message_ = game_.log().back();
+    turnEnded();
+}
+
 
 
 sf::FloatRect GameWindow::rackSlotRect(int i) const {
@@ -136,7 +156,7 @@ bool GameWindow::rackSlotUsed(int idx) const {
 }
 
 void GameWindow::handleClick(float x, float y) {
-    if (game_.isOver()) return;
+    if (game_.isOver() || !game_.currentPlayer().isHuman()) return;  // not a human turn
     if (awaitingBlank_) { message_ = "Type a letter for the blank (Esc to cancel)."; return; }
 
     for (auto& b : buttons_)
@@ -163,7 +183,7 @@ void GameWindow::handleClick(float x, float y) {
     if (x < kBoardX || y < kBoardY || !Board::inBounds(r, c)) return;
 
     int existing = findPending(r, c);
-    if (existing >= 0) {
+    if (existing >= 0) {  // pick a pending tile back up
         pending_.erase(pending_.begin() + existing);
         refreshPreview();
         return;
@@ -194,6 +214,7 @@ void GameWindow::handleKey(sf::Keyboard::Key key) {
         commitPlay();
     }
 }
+
 
 
 void GameWindow::recall() {
@@ -246,6 +267,7 @@ void GameWindow::doShuffle() {
 }
 
 
+
 void GameWindow::drawText(const std::string& s, float x, float y, unsigned size, sf::Color col,
                           bool center, bool bold, float spacing, bool italic) {
     sf::Text t(s, font_, size);
@@ -282,6 +304,7 @@ void GameWindow::drawRect(float x, float y, float w, float h, sf::Color fill, sf
     window_.draw(r, states_);
 }
 
+
 void GameWindow::drawRounded(float x, float y, float w, float h, float radius, sf::Color fill,
                              sf::Color outline, float thick) {
     const float r = std::min(radius, std::min(w, h) / 2.f);
@@ -302,6 +325,7 @@ void GameWindow::drawRounded(float x, float y, float w, float h, float radius, s
     s.setOutlineColor(outline);
     window_.draw(s, states_);
 }
+
 
 void GameWindow::drawShadow(float x, float y, float w, float h, float radius) {
     for (int i = 0; i < 6; ++i) {
@@ -441,7 +465,7 @@ void GameWindow::drawBoard() {
     if (game_.isOver()) {
         drawRounded(px, py, pw, pw, 16, sf::Color(240, 230, 208, 228));
         std::string who;
-        for (auto i : game_.winners()) who += (who.empty() ? "" : " & ") + game_.players()[i].name();
+        for (auto i : game_.winners()) who += (who.empty() ? "" : " & ") + game_.player(i).name();
         drawText("That's the game", kBoardX + side / 2, kBoardY + 255, 46, kInk, true, false, 0.f, true);
         drawRounded(kBoardX + side / 2 - 60, kBoardY + 291, 120, 3, 1.5f, kBrick);
         drawText(game_.winners().size() > 1 ? "Drawn between " + who : who + " takes it", kBoardX + side / 2, kBoardY + 330, 26, kBrick, true, false, 0.f, true);
@@ -452,7 +476,7 @@ void GameWindow::drawRack() {
     const float trayW = 7 * (kRackTile + kRackGap) - kRackGap;
     drawText(game_.currentPlayer().name() + "'s rack", kRackX - 8, kRackY - 30, 14, kCream, false, false, 0.f, true);
 
-  
+    
     drawShadow(kRackX - 14, kRackY - 12, trayW + 28, kRackTile + 28, 14);
     drawRounded(kRackX - 14, kRackY - 12, trayW + 28, kRackTile + 28, 14, kWalnut);
     drawRounded(kRackX - 7, kRackY - 5, trayW + 14, kRackTile + 14, 10, sf::Color(66, 44, 26));
@@ -465,7 +489,8 @@ void GameWindow::drawRack() {
             drawTile(rc.left, rc.top, kRackTile, Tile('A'), false, false, true, 300 + static_cast<unsigned>(i));
         }
         if (!game_.isOver())
-            drawText("Your turn, " + game_.currentPlayer().name() + ". Click the rack.", 548, kRackY + kRackTile / 2, 14, kCream, true, false, 0.f, true);
+            drawText(game_.currentPlayer().isHuman() ? "Your turn, " + game_.currentPlayer().name() + ". Click the rack."
+                                                   : game_.currentPlayer().name() + " is thinking...", 548, kRackY + kRackTile / 2, 14, kCream, true, false, 0.f, true);
         return;
     }
     for (std::size_t i = 0; i < rack.size(); ++i) {
@@ -487,18 +512,18 @@ void GameWindow::drawPanel() {
 
     const float x = kPanelX + 25, right = kPanelX + kPanelW - 25;
 
-   
+    
     drawText("Criss-Crosswords", x, 40, 27, kInk, false, false, 0.f, true);
     drawText("a game of letters", x, 74, 13, kInkSoft, false, false, 0.f, true);
     drawRect(x, 96, right - x, 2, kInk);
     drawRect(x, 100, right - x, 1, kInk);
 
-    
+    // ledger of scores
     float y = 114;
-    for (std::size_t i = 0; i < game_.players().size(); ++i) {
-        const auto& p = game_.players()[i];
+    for (std::size_t i = 0; i < game_.playerCount(); ++i) {
+        const auto& p = game_.player(i);
         bool cur = (i == game_.currentIndex()) && !game_.isOver();
-        if (cur) {  
+        if (cur) {  // small ink pointer
             sf::CircleShape tri(5, 3);
             tri.setOrigin(5, 5);
             tri.setRotation(90);
@@ -515,7 +540,7 @@ void GameWindow::drawPanel() {
     drawText(std::to_string(game_.tilesInBag()) + " tiles left in the bag", x, 266, 13, kInkSoft, false, false, 0.f, true);
     drawText(dictStatus_, x, 285, 10, sf::Color(150, 132, 108), false, false, 0.5f);
 
-    
+    // the move under consideration
     drawRounded(x, 308, right - x, 88, 10, sf::Color(255, 250, 238, 110), sf::Color(80, 60, 40, 120), -1.f);
     float ty = 316;
     if (havePreview_ && preview_.ok) {
@@ -538,10 +563,10 @@ void GameWindow::drawPanel() {
         }
     }
 
-    
+    // buttons: hairline boxes, one filled
     sf::Vector2i mp = sf::Mouse::getPosition(window_);
     for (const auto& b : buttons_) {
-        bool en = b.enabled() && !game_.isOver();
+        bool en = b.enabled() && !game_.isOver() && game_.currentPlayer().isHuman();
         bool hover = en && b.rect.contains(static_cast<float>(mp.x), static_cast<float>(mp.y));
         sf::Color fill(0, 0, 0, 0), line = en ? kInk : sf::Color(80, 60, 40, 80), text = en ? kInk : sf::Color(150, 132, 108);
         if (b.primary) {
@@ -555,7 +580,7 @@ void GameWindow::drawPanel() {
         drawText(b.label, b.rect.left + b.rect.width / 2, b.rect.top + b.rect.height / 2, 13, text, true, false, 0.4f);
     }
 
-    
+    // chronicle
     drawText("Moves so far", x, 556, 14, kInkSoft, false, false, 0.f, true);
     drawRect(x, 579, right - x, 1, kInk);
     const auto& log = game_.log();

@@ -1,16 +1,27 @@
 #pragma once
 #include <algorithm>
+#include <functional>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
 #include "Tile.hpp"
 #include "TileBag.hpp"
 
+class Game;
+class Move;
+
+
 class Player {
 public:
     static constexpr std::size_t kRackSize = 7;
 
-    explicit Player(std::string name) : name_(std::move(name)) {}
+    explicit Player(std::string name) : name_(std::move(name)) { ++created_; }
+
+    // A player is unique: copying would "slice" subclasses, so it is forbidden.
+    Player(const Player&) = delete;
+    Player& operator=(const Player&) = delete;
+    virtual ~Player() = default;
 
     const std::string& name() const { return name_; }
     int score() const { return score_; }
@@ -40,7 +51,21 @@ public:
         std::shuffle(rack_.begin(), rack_.end(), rng);
     }
 
+  
+    [[nodiscard]] virtual bool isHuman() const = 0;
+    [[nodiscard]] virtual std::string kind() const = 0;
+
+    virtual std::unique_ptr<Move> chooseMove(Game& game) = 0;
+
+    // Operator overloading: players compare by score.
+    bool operator<(const Player& other) const { return score_ < other.score_; }
+
+    // Static member: how many players have been created so far.
+    static int created() { return created_; }
+
 private:
+    static inline int created_ = 0;
+
     std::string name_;
     int score_ = 0;
     std::vector<Tile> rack_;
