@@ -152,16 +152,16 @@ Run it from the `scrabble` folder (not from inside `build`):
 Add names after the program name. You can give 2 to 4 players. Each one can be a person or a computer:
 
 ```bash
-./build/scrabble Alice Bob            # two people
-./build/scrabble Alice cpu            # you against the computer
-./build/scrabble Alice cpu:Hal        # same, but the computer is called Hal
-./build/scrabble Alice cpu-easy       # an easier computer
-./build/scrabble Alice Bob cpu -v     # three players, and print every move in the terminal
+./build/scrabble Tom Zendaya            # two people
+./build/scrabble Tom cpu            # you against the computer
+./build/scrabble Tom cpu:Hal        # same, but the computer is called Hal
+./build/scrabble Tom cpu-easy       # an easier computer
+./build/scrabble Tom Zendaya cpu -v     # three players, and print every move in the terminal
 ```
 
 | You type | You get |
 |---|---|
-| `Alice` | a human called Alice |
+| `Tom` | a human called Alice |
 | `cpu` or `cpu:Name` | a computer that plays the best-scoring word it can find |
 | `cpu-easy` or `cpu-easy:Name` | a computer that plays any legal word at random |
 | `-v` | also prints each move in the terminal |
