@@ -161,7 +161,7 @@ Add names after the program name. You can give 2 to 4 players. Each one can be a
 
 | You type | You get |
 |---|---|
-| `Tom` | a human called Alice |
+| `Tom` | a human called Tom |
 | `cpu` or `cpu:Name` | a computer that plays the best-scoring word it can find |
 | `cpu-easy` or `cpu-easy:Name` | a computer that plays any legal word at random |
 | `-v` | also prints each move in the terminal |
